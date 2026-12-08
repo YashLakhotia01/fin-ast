@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AstroMarket Pulse — Mumbai (IST) Past & Next 5 Years</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            bg: '#0b0e14',
+            card: '#131822',
+            card2: '#1a2130',
+            line: '#263042',
+            bull: '#10b981',
+            bear: '#f43f5e',
+            vol: '#f59e0b',
+            neu: '#94a3b8',
+            accent: '#38bdf8'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background: #0b0e14; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-[#0b0e14]/95 backdrop-blur border-b border-line px-4 py-3">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="h-2.5 w-2.5 rounded-full bg-bull animate-pulse"></span>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">AstroMarket Pulse</h1>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-accent/15 text-accent border border-accent/30 font-medium">Mumbai IST • Jan–Dec</span>
+        </div>
+        <p id="metaStatus" class="text-[11px] text-slate-400 mt-0.5">Loading past 5 years & next 5 years ephemeris...</p>
+      </div>
+      <button id="refreshBtn" onclick="loadEvents(true)" class="px-3 py-1.5 rounded-lg bg-card2 hover:bg-slate-800 border border-line text-xs font-medium text-slate-200 transition">
+        Sync Now
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 pt-4 space-y-4">
+    <!-- TOP CALENDAR YEAR FILTER (All / Single / Multiple Years) -->
+    <section class="bg-card border border-line rounded-2xl p-3.5 space-y-3">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-accent">Calendar Year Filter (Past 5Y + Current + Next 5Y • Jan → Dec)</h2>
+          <p id="yearSelectionSummary" class="text-[11px] text-slate-400 mt-0.5">Tap 1 year for single-year view, tap multiple years to compare, or choose All Years.</p>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="btnAllYears" onclick="selectAllYears()" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition"></button>
+          <button onclick="selectPast5Years()" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-card2 hover:bg-slate-800 text-slate-200 border border-line transition">Past 5Y</button>
+          <button onclick="selectNext5Years()" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-card2 hover:bg-slate-800 text-slate-200 border border-line transition">Next 5Y</button>
+        </div>
+      </div>
+      <div id="yearChips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+    </section>
+
+    <!-- Search, Bias, Category & Sector Filter Bar -->
+    <section class="bg-card border border-line rounded-2xl p-3.5 space-y-3">
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <input id="searchInput" type="text" oninput="renderAll()" placeholder="Search planet, rashi, nakshatra, aspect, or sector (IT, Banking, Metals)..."
+          class="flex-1 bg-card2 border border-line rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-accent" />
+        <select id="biasFilter" onchange="renderAll()" class="bg-card2 border border-line rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-accent">
+          <option value="ALL">All Biases</option>
+          <option value="Bullish">Bullish</option>
+          <option value="Bearish">Bearish</option>
+          <option value="Volatile">Volatile</option>
+          <option value="Neutral">Neutral</option>
+        </select>
+        <select id="catFilter" onchange="renderAll()" class="bg-card2 border border-line rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-accent">
+          <option value="ALL">All Categories</option>
+          <option value="Rashi Transit">Rashi Transit</option>
+          <option value="Nakshatra Transit">Nakshatra Transit</option>
+          <option value="Degree Aspect">Degree Aspect</option>
+          <option value="Retrograde / Direct">Retrograde / Direct</option>
+          <option value="Eclipse">Eclipse</option>
+        </select>
+      </div>
+
+      <!-- Sector Quick Chips -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <span class="text-[11px] uppercase tracking-wider text-slate-400 shrink-0 mr-1">Sector:</span>
+        <div id="sectorChips" class="flex items-center gap-1.5"></div>
+      </div>
+    </section>
+
+    <!-- Summary KPI Strip -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="bg-card border border-line rounded-xl p-3">
+        <div class="text-[11px] text-slate-400">Filtered Events</div>
+        <div id="kpiTotal" class="text-xl font-bold text-white mt-0.5">—</div>
+      </div>
+      <div class="bg-card border border-line rounded-xl p-3">
+        <div class="text-[11px] text-slate-400">Selected Years</div>
+        <div id="kpiYears" class="text-sm font-bold text-accent mt-1.5 truncate">—</div>
+      </div>
+      <div class="bg-card border border-line rounded-xl p-3">
+        <div class="text-[11px] text-slate-400">Bullish Windows</div>
+        <div id="kpiBull" class="text-xl font-bold text-bull mt-0.5">—</div>
+      </div>
+      <div class="bg-card border border-line rounded-xl p-3">
+        <div class="text-[11px] text-slate-400">Volatile / Bearish</div>
+        <div id="kpiRisk" class="text-xl font-bold text-vol mt-0.5">—</div>
+      </div>
+    </section>
+
+    <!-- Datewise Events Feed (Jan -> Dec) -->
+    <section class="space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-slate-200">Calendar Events (Datewise Jan → Dec • Tap for Sector Impact)</h2>
+        <span id="resultCount" class="text-xs text-slate-400">0 events</span>
+      </div>
+      <div id="eventsList" class="space-y-2.5"></div>
+    </section>
+  </main>
+
+  <!-- Event & Sector Impact Modal -->
+  <div id="eventModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-xs p-0 sm:p-4" onclick="closeModalOnBackdrop(event)">
+    <div class="w-full sm:max-w-xl max-h-[88vh] overflow-y-auto bg-card border border-line rounded-t-3xl sm:rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div id="mCategory" class="text-[11px] uppercase tracking-wider text-accent font-semibold"></div>
+          <h3 id="mTitle" class="text-lg font-bold text-white mt-0.5"></h3>
+          <p id="mMeta" class="text-xs text-slate-400 mt-0.5"></p>
+        </div>
+        <button onclick="closeModal()" class="h-8 w-8 rounded-full bg-card2 hover:bg-slate-700 text-slate-300 flex items-center justify-center shrink-0">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div class="bg-card2 border border-line rounded-xl p-3">
+          <div class="text-[11px] text-slate-400">NIFTY 50 Impact</div>
+          <div id="mNifty" class="text-sm font-semibold text-white mt-0.5"></div>
+        </div>
+        <div class="bg-card2 border border-line rounded-xl p-3">
+          <div class="text-[11px] text-slate-400">Bank Nifty Impact</div>
+          <div id="mBnf" class="text-sm font-semibold text-white mt-0.5"></div>
+        </div>
+      </div>
+
+      <div class="bg-card2/70 border border-line rounded-xl p-3">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400 mb-1">Astrological Rationale</div>
+        <p id="mReason" class="text-sm text-slate-200 leading-relaxed"></p>
+      </div>
+
+      <div class="space-y-2">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-300">Sector Impact Breakdown</div>
+        <div id="mSectors" class="space-y-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SECTORS = ["ALL", "Banking", "IT", "Metals", "Defence", "Pharma", "FMCG", "Auto", "Energy", "Realty", "Infra", "Telecom"];
+    let allEvents = [];
+    let availableYears = [];
+    let selectedYears = new Set(); // empty set = ALL years
+    let selectedSector = "ALL";
+
+    function renderYearControls() {
+      const allBtn = document.getElementById("btnAllYears");
+      const isAll = selectedYears.size === 0 || selectedYears.size === availableYears.length;
+      allBtn.className = `px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
+        isAll ? "bg-accent text-slate-950 border-accent" : "bg-card2 text-slate-200 border-line hover:border-slate-500"
+      }`;
+      allBtn.textContent = "All Years";
+
+      const chipsEl = document.getElementById("yearChips");
+      chipsEl.innerHTML = availableYears.map(yr => {
+        const active = selectedYears.size > 0 && selectedYears.has(yr);
+        return `<button onclick="toggleYear(${yr})" class="px-3 py-1 rounded-lg text-xs font-semibold shrink-0 border transition ${
+          active ? "bg-accent text-slate-950 border-accent" : "bg-card2 text-slate-300 border-line hover:border-slate-500"
+        }">${yr}</button>`;
+      }).join("");
+
+      const summaryEl = document.getElementById("yearSelectionSummary");
+      if (selectedYears.size === 0) {
+        summaryEl.textContent = `Showing All Years (${availableYears[0] || ""}–${availableYears[availableYears.length - 1] || ""}) in Jan → Dec order.`;
+      } else {
+        const sortedSel = Array.from(selectedYears).sort((a, b) => a - b);
+        const modeLabel = sortedSel.length === 1 ? "Single Year" : `${sortedSel.length} Selected Years`;
+        summaryEl.textContent = `${modeLabel}: ${sortedSel.join(", ")} (sorted Jan → Dec). Tap any year to toggle.`;
+      }
+    }
+
+    function selectAllYears() {
+      selectedYears = new Set();
+      renderYearControls();
+      renderAll();
+    }
+
+    function toggleYear(yr) {
+      if (selectedYears.size === 0) {
+        selectedYears = new Set([yr]);
+      } else if (selectedYears.has(yr)) {
+        selectedYears.delete(yr);
+      } else {
+        selectedYears.add(yr);
+      }
+      renderYearControls();
+      renderAll();
+    }
+
+    function selectPast5Years() {
+      const curYr = new Date().getFullYear();
+      const target = availableYears.filter(y => y >= curYr - 5 && y < curYr);
+      selectedYears = new Set(target);
+      renderYearControls();
+      renderAll();
+    }
+
+    function selectNext5Years() {
+      const curYr = new Date().getFullYear();
+      const target = availableYears.filter(y => y > curYr && y <= curYr + 5);
+      selectedYears = new Set(target);
+      renderYearControls();
+      renderAll();
+    }
+
+    function initSectorChips() {
+      const container = document.getElementById("sectorChips");
+      container.innerHTML = SECTORS.map(sec => {
+        const active = selectedSector === sec;
+        return `<button onclick="selectSector('${sec}')" class="px-2.5 py-1 rounded-lg text-xs font-medium shrink-0 border transition ${
+          active ? "bg-accent text-slate-950 border-accent" : "bg-card2 text-slate-300 border-line hover:border-slate-500"
+        }">${sec === "ALL" ? "All Sectors" : sec}</button>`;
+      }).join("");
+    }
+
+    function selectSector(sec) {
+      selectedSector = sec;
+      initSectorChips();
+      renderAll();
+    }
+
+    function badgeClass(bias) {
+      if (bias === "Bullish") return "bg-bull/15 text-bull border-bull/30";
+      if (bias === "Bearish") return "bg-bear/15 text-bear border-bear/30";
+      if (bias === "Volatile") return "bg-vol/15 text-vol border-vol/30";
+      return "bg-slate-700/40 text-slate-300 border-slate-600";
+    }
+
+    async function loadEvents(forceRefresh = false) {
+      const statusEl = document.getElementById("metaStatus");
+      statusEl.textContent = forceRefresh ? "Recalculating 11-year (+/-5Y) ephemeris for Mumbai IST..." : "Syncing events...";
+      try {
+        const url = forceRefresh ? "/api/events?refresh=true" : "/api/events";
+        const res = await fetch(url);
+        const data = await res.json();
+        allEvents = (data.events || []).slice().sort((a, b) => a.datetime_ist.localeCompare(b.datetime_ist));
+        availableYears = data.years || [];
+        statusEl.textContent = `${data.location} • Auto-updated: ${data.generated_at_ist}`;
+        renderYearControls();
+        renderAll();
+      } catch (err) {
+        statusEl.textContent = "Error loading events from server.";
+      }
+    }
+
+    function getFilteredEvents() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const bias = document.getElementById("biasFilter").value;
+      const cat = document.getElementById("catFilter").value;
+
+      return allEvents
+        .filter(ev => {
+          if (selectedYears.size > 0 && !selectedYears.has(ev.year)) return false;
+          if (bias !== "ALL" && ev.bias !== bias) return false;
+          if (cat !== "ALL" && ev.category !== cat) return false;
+          if (selectedSector !== "ALL") {
+            const hitPos = (ev.pos_sectors || []).some(s => s.toLowerCase().includes(selectedSector.toLowerCase()));
+            const hitNeg = (ev.neg_sectors || []).some(s => s.toLowerCase().includes(selectedSector.toLowerCase()));
+            if (!hitPos && !hitNeg) return false;
+          }
+          if (q) {
+            const hay = [
+              ev.title, ev.category, ev.reason, ev.nifty_impact, ev.bnf_impact,
+              ...(ev.pos_sectors || []), ...(ev.neg_sectors || [])
+            ].join(" ").toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => a.datetime_ist.localeCompare(b.datetime_ist));
+    }
+
+    function renderAll() {
+      const filtered = getFilteredEvents();
+      const bullCnt = filtered.filter(e => e.bias === "Bullish").length;
+      const riskCnt = filtered.filter(e => e.bias === "Volatile" || e.bias === "Bearish").length;
+
+      const sortedSel = Array.from(selectedYears).sort((a, b) => a - b);
+      document.getElementById("kpiTotal").textContent = filtered.length;
+      document.getElementById("kpiYears").textContent = sortedSel.length === 0 ? "All (Past 5Y – Next 5Y)" : sortedSel.join(", ");
+      document.getElementById("kpiBull").textContent = bullCnt;
+      document.getElementById("kpiRisk").textContent = riskCnt;
+      document.getElementById("resultCount").textContent = `${filtered.length} events (Jan → Dec)`;
+
+      const listEl = document.getElementById("eventsList");
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="bg-card border border-line rounded-2xl p-6 text-center text-sm text-slate-400">No matching events found for the selected year(s) and filters.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.slice(0, 400).map(ev => {
+        const posTags = (ev.pos_sectors || []).map(s => `<span class="text-[11px] px-2 py-0.5 rounded-md bg-bull/10 text-bull border border-bull/20">+${s}</span>`).join("");
+        const negTags = (ev.neg_sectors || []).map(s => `<span class="text-[11px] px-2 py-0.5 rounded-md bg-bear/10 text-bear border border-bear/20">-${s}</span>`).join("");
+        return `
+          <div onclick='openModalById(${JSON.stringify(ev.id)})' class="cursor-pointer bg-card hover:bg-card2 border border-line rounded-2xl p-3.5 transition">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xs font-semibold text-accent">${ev.date}</span>
+                  <span class="text-[11px] text-slate-400">${ev.time_ist}</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">${ev.category}</span>
+                </div>
+                <h3 class="text-sm sm:text-base font-bold text-white mt-1">${ev.title}</h3>
+              </div>
+              <span class="text-[11px] px-2.5 py-0.5 rounded-full border font-semibold shrink-0 ${badgeClass(ev.bias)}">${ev.bias}</span>
+            </div>
+            <p class="text-xs text-slate-300 mt-1.5 line-clamp-2">${ev.reason}</p>
+            <div class="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-line/60 flex-wrap">
+              <div class="flex items-center gap-1.5 flex-wrap">${posTags}${negTags}</div>
+              <span class="text-[11px] text-slate-400">Duration: <strong class="text-slate-200">${ev.duration}</strong></span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openModalById(id) {
+      const ev = allEvents.find(x => x.id === id);
+      if (!ev) return;
+      document.getElementById("mCategory").textContent = `${ev.category} • ${ev.location || "Mumbai IST"}`;
+      document.getElementById("mTitle").textContent = ev.title;
+      document.getElementById("mMeta").textContent = `${ev.date} at ${ev.time_ist} • Impact Duration: ${ev.duration}`;
+      document.getElementById("mNifty").textContent = ev.nifty_impact;
+      document.getElementById("mBnf").textContent = ev.bnf_impact;
+      document.getElementById("mReason").textContent = ev.reason;
+
+      const secBox = document.getElementById("mSectors");
+      const impacts = ev.sector_impacts || [];
+      secBox.innerHTML = impacts.map(item => {
+        const isPos = item.direction === "Positive";
+        return `
+          <div class="p-3 rounded-xl border ${isPos ? "bg-bull/5 border-bull/25" : "bg-bear/5 border-bear/25"}">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold ${isPos ? "text-bull" : "text-bear"}">${item.sector}</span>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded ${isPos ? "bg-bull/15 text-bull" : "bg-bear/15 text-bear"}">${item.direction}</span>
+            </div>
+            <p class="text-xs text-slate-300 mt-1">${item.rationale}</p>
+          </div>
+        `;
+      }).join("");
+
+      const modal = document.getElementById("eventModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeModal() {
+      const modal = document.getElementById("eventModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function closeModalOnBackdrop(e) {
+      if (e.target.id === "eventModal") closeModal();
+    }
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") closeModal();
+    });
+
+    initSectorChips();
+    loadEvents(false);
+  </script>
+</body>
+</html>
